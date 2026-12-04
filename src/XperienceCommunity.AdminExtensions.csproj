@@ -42,6 +42,58 @@
 		<AssemblyAttribute Include="CMS.AssemblyDiscoverableAttribute"></AssemblyAttribute>
 	</ItemGroup>
 
+	<!--
+		Stale package guard.
+		Fails the build after Pack when the DLL being packed is older than any of its compiled inputs
+		(e.g. packing with the no-build option after editing sources), so a package can never ship an
+		outdated assembly. Uses only MSBuild features, so it behaves the same on Windows, macOS and Linux.
+	-->
+	<Target Name="EnsurePackedAssemblyIsUpToDate" AfterTargets="Pack" Condition="'$(DesignTimeBuild)' != 'true'">
+		<PropertyGroup>
+			<_PkgGuardObjDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)'))</_PkgGuardObjDir>
+			<_PkgGuardBinDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(BaseOutputPath)'))</_PkgGuardBinDir>
+			<!-- Pack takes the intermediate assembly (obj) and records the bin copy as its final output path. -->
+			<_PkgGuardObjDll>@(IntermediateAssembly->'%(FullPath)')</_PkgGuardObjDll>
+			<_PkgGuardBinDll>$([System.IO.Path]::GetFullPath('$(TargetPath)'))</_PkgGuardBinDll>
+		</PropertyGroup>
+
+		<Error Condition="!Exists('$(_PkgGuardObjDll)')"
+			   Text="Stale package guard: the assembly '$(_PkgGuardObjDll)' that is packed does not exist. Run `dotnet build -c $(Configuration) --no-incremental` and pack again." />
+
+		<PropertyGroup>
+			<_PkgGuardDllTicks>$([System.IO.File]::GetLastWriteTime('$(_PkgGuardObjDll)').ToUniversalTime().Ticks)</_PkgGuardDllTicks>
+			<_PkgGuardBinTicks Condition="Exists('$(_PkgGuardBinDll)')">$([System.IO.File]::GetLastWriteTime('$(_PkgGuardBinDll)').ToUniversalTime().Ticks)</_PkgGuardBinTicks>
+			<!-- Compare against the older of the two copies. -->
+			<_PkgGuardDllTicks Condition="'$(_PkgGuardBinTicks)' != '' and $(_PkgGuardBinTicks) &lt; $(_PkgGuardDllTicks)">$(_PkgGuardBinTicks)</_PkgGuardDllTicks>
+		</PropertyGroup>
+
+		<ItemGroup>
+			<!-- Compiled inputs: C# sources, embedded resources and the admin client bundle. -->
+			<_PkgGuardCandidate Include="@(Compile->'%(FullPath)')" />
+			<_PkgGuardCandidate Include="@(EmbeddedResource->'%(FullPath)')" />
+			<_PkgGuardCandidate Include="$(MSBuildProjectDirectory)/Client/dist/**/*" />
+
+			<_PkgGuardInput Include="@(_PkgGuardCandidate->Distinct())"
+							Condition="Exists('%(FullPath)')
+									   and !$([System.String]::Copy('%(FullPath)').StartsWith('$(_PkgGuardObjDir)'))
+									   and !$([System.String]::Copy('%(FullPath)').StartsWith('$(_PkgGuardBinDir)'))
+									   and !$([System.String]::Copy('%(FullPath)').Replace('\', '/').Contains('/node_modules/'))">
+				<Ticks>$([System.IO.File]::GetLastWriteTime('%(FullPath)').ToUniversalTime().Ticks)</Ticks>
+				<RelativePath>$([MSBuild]::MakeRelative('$(MSBuildProjectDirectory)', '%(FullPath)'))</RelativePath>
+			</_PkgGuardInput>
+
+			<_PkgGuardStale Include="@(_PkgGuardInput)" Condition="%(Ticks) &gt; $(_PkgGuardDllTicks)" />
+		</ItemGroup>
+
+		<!-- Remove the package just written so a stale .nupkg/.snupkg cannot be published by mistake. -->
+		<Delete Condition="'@(_PkgGuardStale)' != ''"
+				Files="@(NuGetPackOutput)"
+				ContinueOnError="true" />
+
+		<Error Condition="'@(_PkgGuardStale)' != ''"
+			   Text="Stale package guard: the packed assembly '$(_PkgGuardObjDll)' is older than these compiled inputs: @(_PkgGuardStale->'%(RelativePath)', ', '). The package would contain outdated code, so the generated package files were deleted. Run `dotnet build -c $(Configuration) --no-incremental` (do not use `dotnet pack --no-build` after changing sources) and pack again." />
+	</Target>
+
 	<ItemGroup>
 		<PackageReference Include="Kentico.Xperience.WebApp" />
 		<PackageReference Include="Kentico.Xperience.Admin" />

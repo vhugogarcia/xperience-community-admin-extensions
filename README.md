@@ -10,11 +10,12 @@ This package provides useful extensions to the Kentico Xperience administration 
 
 | Xperience Version | Library Version |
 |-------------------|-----------------|
+| >= 31.11.0        | >= 1.7.0        |
 | >= 31.7.2         | >= 1.5.0        |
 | >= 31.5.3         | >= 1.4.0        |
 | >= 30.6.0         | >= 1.0.0        |
 
-> **Note:** The latest version that has been tested is 31.7.2
+> **Note:** The latest version that has been tested is 31.11.0
 
 ## ⚙️ Package Installation
 

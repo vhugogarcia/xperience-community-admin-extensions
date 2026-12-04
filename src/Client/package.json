@@ -1,6 +1,6 @@
 {
   "name": "xperiencecommunity-admin-extensions",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Kentico Xperience Community Admin Extensions",
   "private": true,
   "scripts": {
@@ -10,28 +10,28 @@
     "build:dev": "cross-env NODE_ENV=development webpack --mode=development"
   },
   "dependencies": {
-    "@kentico/xperience-admin-base": "31.7.2",
-    "@kentico/xperience-admin-components": "31.7.2",
+    "@kentico/xperience-admin-base": "31.11.0",
+    "@kentico/xperience-admin-components": "31.11.0",
     "css-loader": "^7.1.2",
-    "postcss-loader": "^8.2.0",
+    "postcss-loader": "^8.2.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "style-loader": "^4.0.0"
   },
   "devDependencies": {
-    "@babel/core": "^7.28.5",
-    "@babel/plugin-transform-runtime": "^7.28.5",
-    "@babel/preset-env": "^7.28.5",
-    "@babel/preset-react": "^7.28.5",
-    "@babel/preset-typescript": "^7.28.5",
-    "@kentico/xperience-webpack-config": "31.7.2",
-    "@types/react": "^18.3.20",
-    "@types/react-dom": "^18.3.6",
+    "@babel/core": "^7.29.17",
+    "@babel/plugin-transform-runtime": "^7.29.17",
+    "@babel/preset-env": "^7.29.17",
+    "@babel/preset-react": "^7.29.17",
+    "@babel/preset-typescript": "^7.29.17",
+    "@kentico/xperience-webpack-config": "31.11.0",
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
     "babel-loader": "^10.0.0",
     "cross-env": "^10.1.0",
-    "typescript": "^5.7.3",
-    "webpack": "^5.102.1",
-    "webpack-cli": "^6.0.1",
-    "webpack-dev-server": "^5.2.2"
+    "typescript": "^5.9.3",
+    "webpack": "^5.113.0",
+    "webpack-cli": "^7.3.1",
+    "webpack-dev-server": "^5.2.7"
   }
 }
