@@ -7,6 +7,8 @@ using CMS.DataEngine;
 using CMS.LicenseProvider;
 using CMS.LicenseProvider.Internal;
 
+using Microsoft.Extensions.DependencyInjection;
+
 using Kentico.Xperience.Admin.Base.UIPages;
 
 [assembly: PageExtender(typeof(XperienceCommunity.AdminExtensions.LicenseSettingsExtender))]
@@ -18,8 +20,8 @@ namespace XperienceCommunity.AdminExtensions;
 /// The callout is hidden when no license is set or when the license data cannot be read.
 /// </summary>
 /// <remarks>
-/// Only data exposed by the public <see cref="ILicenseRetriever"/> API is displayed:
-/// key type, expiration, channel limits, validity and grace period.
+/// Only data exposed by the public <see cref="ILicenseRetriever"/> and <see cref="ICloudEnvironmentArbiter"/>
+/// APIs is used: key type, expiration, channel limits, validity, grace period and cloud environment.
 /// </remarks>
 public class LicenseSettingsExtender : PageExtender<SettingsDetails>
 {
@@ -35,16 +37,22 @@ public class LicenseSettingsExtender : PageExtender<SettingsDetails>
     /// </summary>
     private const int EXPIRATION_WARNING_DAYS = 30;
 
-    private readonly ILicenseRetriever licenseRetriever;
+    private readonly IServiceProvider serviceProvider;
     private readonly IInfoProvider<SettingsCategoryInfo> settingsCategoryInfoProvider;
     private readonly IEventLogService eventLogService;
 
+    /// <remarks>
+    /// The licensing services live in Kentico's <c>CMS.LicenseProvider.Internal</c> namespace and can change
+    /// between hotfixes (e.g. <c>ILicenseRetriever.IsActivatedByLicenseToken</c> was removed in 31.11.0).
+    /// They are therefore resolved inside the guarded code path rather than injected here, so a future
+    /// API change only hides the callout instead of failing the extender activation and the whole page.
+    /// </remarks>
     public LicenseSettingsExtender(
-        ILicenseRetriever licenseRetriever,
+        IServiceProvider serviceProvider,
         IInfoProvider<SettingsCategoryInfo> settingsCategoryInfoProvider,
         IEventLogService eventLogService)
     {
-        this.licenseRetriever = licenseRetriever;
+        this.serviceProvider = serviceProvider;
         this.settingsCategoryInfoProvider = settingsCategoryInfoProvider;
         this.eventLogService = eventLogService;
     }
@@ -105,6 +113,9 @@ public class LicenseSettingsExtender : PageExtender<SettingsDetails>
     /// </summary>
     private CalloutConfiguration? BuildLicenseDetailsCallout()
     {
+        var licenseRetriever = serviceProvider.GetRequiredService<ILicenseRetriever>();
+        var cloudEnvironmentArbiter = serviceProvider.GetRequiredService<ICloudEnvironmentArbiter>();
+
         var activationType = licenseRetriever.GetActivationType();
         if (activationType == ActivationType.None)
         {
@@ -120,7 +131,10 @@ public class LicenseSettingsExtender : PageExtender<SettingsDetails>
         // A production license key is short-lived by design (renewed during license synchronization),
         // so its expiration date is not the subscription end. The note explains this, and the
         // "expires soon" warning is only meaningful when the date is the real end of the license.
-        bool showRenewalNote = activationType != ActivationType.Development && !licenseRetriever.IsActivatedByLicenseToken;
+        // Cloud (SaaS) instances are activated by a license token managed by Kentico, so the note does not apply.
+        // ICloudEnvironmentArbiter replaces ILicenseRetriever.IsActivatedByLicenseToken (removed in 31.11.0);
+        // both check whether a license token is present.
+        bool showRenewalNote = activationType != ActivationType.Development && !cloudEnvironmentArbiter.IsCloudEnvironment();
         bool expiresSoon = !showRenewalNote
             && hasExpiration
             && !isExpired
