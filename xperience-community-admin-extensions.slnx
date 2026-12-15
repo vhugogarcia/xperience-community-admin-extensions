@@ -1,3 +1,6 @@
 <Solution>
   <Project Path="src/XperienceCommunity.AdminExtensions.csproj" />
+  <Folder Name="/tests/">
+    <Project Path="tests/XperienceCommunity.AdminExtensions.Tests/XperienceCommunity.AdminExtensions.Tests.csproj" />
+  </Folder>
 </Solution>

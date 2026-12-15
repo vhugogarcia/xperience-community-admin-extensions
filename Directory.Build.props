@@ -2,11 +2,21 @@
 
   <PropertyGroup>
     <Authors>Victor Hugo Garcia Hernandez</Authors>
-    <VersionPrefix>1.7.0</VersionPrefix>
+    <VersionPrefix>1.8.0</VersionPrefix>
     <VersionSuffix></VersionSuffix>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/vhugogarcia/xperience-community-admin-extensions</PackageProjectUrl>
-    <PackageReleaseNotes>https://github.com/vhugogarcia/xperience-community-admin-extensions</PackageReleaseNotes>
+    <PackageReleaseNotes>
+1.8.0
+- New: Content Model Export / Import in the Content types application. Moves content type definitions, reusable field schemas, channel bindings and allowed child types between instances without touching content.
+- New: code-based configuration with AddXperienceCommunityAdminExtensions(options => ...).
+
+BREAKING CHANGES in 1.8.0
+- The XperienceCommunityAdminExtensions section of appsettings.json is no longer read. Move its values to AddXperienceCommunityAdminExtensions(options => ...) in Program.cs and delete the section.
+- builder.Services.AddXperienceCommunityAdminExtensions() must be called. Without it, the content model Export and Import pages show a setup message, and the other extensions use their default values.
+
+Full documentation: https://github.com/vhugogarcia/xperience-community-admin-extensions
+    </PackageReleaseNotes>
     <PackageIcon>logo.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>kentico;xperience;sql;database</PackageTags>

@@ -10,6 +10,7 @@ This package provides useful extensions to the Kentico Xperience administration 
 
 | Xperience Version | Library Version |
 |-------------------|-----------------|
+| >= 31.11.0        | >= 1.8.0        |
 | >= 31.11.0        | >= 1.7.0        |
 | >= 31.7.2         | >= 1.5.0        |
 | >= 31.5.3         | >= 1.4.0        |
@@ -27,32 +28,47 @@ dotnet add package XperienceCommunity.AdminExtensions
 
 ## 🚀 Quick Start
 
-Most extensions are automatically registered once the package is installed. However, the **Documentation Tab** feature requires the following registration in your `Program.cs`:
+Register the package in your `Program.cs`:
+
+```csharp
+builder.Services.AddXperienceCommunityAdminExtensions();
+```
+
+The **Documentation Tab** feature also requires:
 
 ```csharp
 builder.Services.AddLocalization();
 builder.Services.AddXperienceCommunityLocalization();
 ```
 
-All other extensions (Event Log clear button, Content Hub page size, Content Type filtering, Delete all contacts button, New member button, License information) work without any additional setup.
-
 ## ⚙️ Configuration
 
-The package supports optional configuration to customize certain features. Add the following section to your `appsettings.json`:
+Configuration is done in code, in `Program.cs`. Every option is optional:
 
-```json
+```csharp
+builder.Services.AddXperienceCommunityAdminExtensions(options =>
 {
-  "XperienceCommunityAdminExtensions": {
-    "ContentHubListPageSize": 100
-  }
-}
+    options.ContentHubListPageSize = 100;
+
+    options.ContentModel.ExportEnabled = true;
+    options.ContentModel.ImportEnabled = true;   // e.g. false on an instance that must never receive imports
+    options.ContentModel.MaxPackageSizeMB = 10;
+});
 ```
 
 ### Configuration Options
 
-| Setting | Description | Default Value |
+| Option | Description | Default Value |
 |---------|-------------|---------------|
-| `ContentHubListPageSize` | Sets the number of items displayed per page in the Content Hub list | `50` |
+| `ContentHubListPageSize` | Number of items displayed per page in the Content Hub list | `50` |
+| `ContentModel.ExportEnabled` | Enables the content model **Export** page | `true` |
+| `ContentModel.ImportEnabled` | Enables the content model **Import** page (administrators only) | `true` |
+| `ContentModel.MaxPackageSizeMB` | Largest package (.zip) the import accepts | `10` |
+
+### ⚠️ Breaking changes in 1.8.0
+
+- The `XperienceCommunityAdminExtensions` section of `appsettings.json` is **no longer read**. Move its values to `AddXperienceCommunityAdminExtensions(options => ...)` in `Program.cs` and delete the section.
+- `builder.Services.AddXperienceCommunityAdminExtensions()` must be called. Without it, the content model Export and Import pages show a setup message, and the other extensions use their default values.
 
 ## ✨ Features
 
@@ -73,6 +89,36 @@ The package supports optional configuration to customize certain features. Add t
 - **Headless** - Content types used for headless/API content delivery
 
 The filter supports multi-selection, enabling administrators to view content types across multiple usage categories simultaneously.
+
+### Content Model Export / Import
+
+Adds **Export** and **Import** items to the left menu of the **Content types** application. It moves content type definitions between instances (for example from a local instance to stage and production) without touching any content.
+
+**Export**
+- Select the content types to export (filter by name or type, grouped by Website / Reusable / Headless / Email).
+- Select no content type to export **only the reusable field schemas**.
+- Optionally include the **reusable field schemas**, the **channel bindings**, and the **allowed child content types** (only bindings between the selected types are exported). Kentico stores every reusable field schema in one object, so they are exported together.
+- Downloads a `.zip` package with a `manifest.json` (source, user, date, Xperience version, content types) and the objects serialized by Kentico's Continuous Deployment engine.
+- Warns about references to objects that aren't in the package (content types allowed in reference fields, taxonomies, schemas).
+
+**Import** (administrators only): a three-step wizard. Nothing is written before the last click of step 2.
+1. **Package**: choose or drop the `.zip`. It is validated (size, zip with a manifest, package format, same Xperience version, only content model objects, contents match the manifest) and compared with this instance. Each check is listed with its result, with a summary of the package (source, user, date, content types, schemas, SHA-256). **Next** is available when the package could be compared.
+2. **Review**: summary cards (new, to change, no changes, conflicts) and a grid of every object of the package with its status, type and the number of added, modified and removed fields, expandable to a field-by-field table (change, what, name, details, impact: safe, may fail or data loss). An **All changes** view lists every change of every object, filtered by kind (added, modified, removed, renamed) or by impact. **Import** runs the import.
+3. **Results**: whether the import completed and was verified, cards with the created, updated, skipped and failed objects, an **Expected and imported** table (what each object was expected to do and what happened, from a comparison made again after the import), the errors and warnings, and the full log (the import steps and Kentico's restore messages) filtered by level and downloadable as a text file.
+
+Every content type is **New**, **Changed** (with a field-by-field diff), **Unchanged**, or in **Conflict**:
+- Changes that delete or change data are shown in red and must be confirmed before the import: removed fields and schemas, a content type that stops using a schema, renamed columns, and data type changes that change values (for example decimal → integer cuts 4.75 to 4, date and time → date drops the time).
+- Data type and size changes that keep the values are classified as SQL Server applies them (in place, with `ALTER COLUMN`): **compatible** changes (integer → long integer, text → long text, number → text, ...) are listed normally; changes that **may fail** (text → number or date, a smaller text size, long integer → integer, ...) are shown in amber: if an existing value doesn't fit, the import of that content type fails and nothing is changed.
+- Blocking errors: a different Xperience version (both instances must run the same version), a content type or field that exists on both instances with different GUIDs (created separately on each), channels or child types that don't exist here, schemas that are missing.
+- Applies only the new and changed objects, with the `CreateUpdate` restore mode (objects missing from the package are never deleted), verifies that the instance matches the package afterwards, and writes an Event log entry (source `ContentModelImportExport`).
+
+**What a package can contain:** `cms.contenttype`, `cms.class` (only `CMS.ContentItemCommonData`, i.e. the reusable field schemas), `cms.contenttypechannel` and `cms.allowedchildcontenttype`. A package with any other file (content items, pages, settings, users, third-party module objects, ...) is rejected. Bindings of other modules to content types (for example Tag Manager snippets) are excluded automatically.
+
+See [docs/content-model-import-export-tests.md](docs/content-model-import-export-tests.md) for the test plan and the latest results.
+
+> **Note:** Rebuild your search indexes after an import that changes indexed fields, and regenerate your content type classes (`--kxp-codegen`) in the source project.
+>
+> The first import also makes Kentico create its default `App_Data/CIRepository/repository.config` in the web project. Add that folder to your `.gitignore`.
 
 ### Contact Management Enhancements
 

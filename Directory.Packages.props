@@ -14,5 +14,7 @@
     <PackageVersion Include="Markdig" Version="1.6.0" />
     <PackageVersion Include="XperienceCommunity.Localization" Version="2.1.1" />
     <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.38.0.16364" />
+    <!-- Tests -->
+    <PackageVersion Include="MSTest" Version="4.5.3" />
   </ItemGroup>
 </Project>
